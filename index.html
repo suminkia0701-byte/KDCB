@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>KDCB ABS</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#152238;--line:#31435d;--muted:#9fb0c7;--green:#22c55e;--red:#ef4444;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}
+header{padding:15px 16px;background:#101b2d;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+h1{font-size:19px;margin:0;letter-spacing:.4px}.tag{font-size:11px;color:#86efac;border:1px solid #166534;padding:4px 8px;border-radius:20px}
+main{max-width:700px;margin:auto;padding:13px;display:grid;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:13px}
+.video-wrap{position:relative;width:100%;aspect-ratio:4/3;background:#050a12;border-radius:11px;overflow:hidden}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
+canvas{pointer-events:none}
+.status{display:flex;justify-content:space-between;align-items:center;margin:0 0 9px;font-size:13px;color:var(--muted)}
+button{border:0;border-radius:11px;padding:13px 10px;font-weight:750;font-size:15px;color:white;background:#334155;cursor:pointer}
+button:disabled{opacity:.45}button.primary{background:#2563eb}button.good{background:#15803d}button.bad{background:#b91c1c}button.gray{background:#475569}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{background:#0e192b;border-radius:11px;padding:10px;text-align:center}
+.metric strong{display:block;font-size:27px}.metric span{font-size:11px;color:var(--muted)}
+h2{font-size:14px;margin:0 0 10px;color:#dbeafe}
+label{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#d5dfed;margin:10px 0 5px}
+input[type=range]{width:100%;accent-color:#60a5fa}
+.small{font-size:11px;color:var(--muted);line-height:1.5}
+.result{font-size:18px;font-weight:800;text-align:center;padding:10px;border-radius:10px;background:#0e192b;margin-top:9px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.log{max-height:190px;overflow:auto;font-size:12px;color:#dbeafe}
+.log div{padding:7px 2px;border-bottom:1px solid #293950;display:flex;justify-content:space-between}
+.note{background:#332712;border:1px solid #76521c;color:#fde68a;padding:10px;border-radius:10px;font-size:12px;line-height:1.5}
+@media(min-width:600px){main{grid-template-columns:1.2fr .8fr}.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><h1>⚾ KDCB ABS</h1><span class="tag">LIVE · 실험용</span></header>
+<main>
+<section class="panel">
+ <div class="status"><span>심판 시점 카메라 · 포수 뒤쪽</span><span id="camState">카메라 꺼짐</span></div>
+ <div class="video-wrap"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas></div>
+ <div class="controls">
+  <button class="primary" id="start">카메라 시작</button><button class="gray" id="stop" disabled>카메라 중지</button>
+ </div>
+ <div class="result" id="tracking">공 추적 대기 중</div>
+ <p class="small">현재 버전은 화면의 움직임을 실험적으로 감지합니다. 공을 안정적으로 식별하거나 실제 스트라이크존 통과 여부를 확정하는 기능은 아닙니다.</p>
+</section>
+<section class="panel">
+ <h2>경기 카운트</h2>
+ <div class="metrics">
+  <div class="metric"><strong id="strikes">0</strong><span>STRIKE</span></div>
+  <div class="metric"><strong id="balls">0</strong><span>BALL</span></div>
+  <div class="metric"><strong id="pitches">0</strong><span>투구 수</span></div>
+ </div>
+ <div class="actions" style="margin-top:12px">
+  <button class="good" id="strikeBtn">스트라이크</button><button class="bad" id="ballBtn">볼</button>
+  <button class="gray" id="undoBtn">마지막 기록 취소</button><button class="gray" id="resetBtn">카운트 초기화</button>
+ </div>
+ <div class="note" style="margin-top:10px">공이 인식되지 않거나 판정이 불확실하면 직접 스트라이크/볼을 선택하세요. 자동 감지 결과만으로 공식 판정을 내리지 마세요.</div>
+</section>
+<section class="panel">
+ <h2>스트라이크존 조절</h2>
+ <label>크기 <b id="zoomValue">100%</b></label><input id="zoom" type="range" min="60" max="150" value="100">
+ <label>좌우 위치 <b id="xValue">0</b></label><input id="xpos" type="range" min="-25" max="25" value="0">
+ <label>상하 위치 <b id="yValue">0</b></label><input id="ypos" type="range" min="-25" max="25" value="0">
+ <p class="small">화면에 표시되는 참고용 사각형만 조절합니다. 실제 선수의 신체 치수나 공의 3차원 위치를 측정하지 않습니다.</p>
+</section>
+<section class="panel">
+ <h2>투구 기록</h2><div class="log" id="log"><div>아직 기록이 없습니다.</div></div>
+ <button class="gray" id="download" style="width:100%;margin-top:10px">기록 CSV 저장</button>
+</section>
+<section class="panel wide">
+ <div class="note">정확한 ABS에는 고속 촬영, 카메라 보정, 공의 3차원 궤적 분석, 타자별 스트라이크존 설정 등이 필요합니다. 이 웹앱은 휴대폰 카메라 미리보기와 수동 기록을 중심으로 한 초기 프로토타입입니다.</div>
+</section>
+</main>
+<script>
+const video=document.getElementById('video'), canvas=document.getElementById('overlay'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let stream=null, strikes=0, balls=0, pitches=0, history=[], prev=null, detectorOn=false, raf=0, lastMotion=0;
+function sizeCanvas(){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width*devicePixelRatio));canvas.height=Math.max(1,Math.round(r.height*devicePixelRatio));drawZone()}
+function drawZone(){
+ const w=canvas.width,h=canvas.height,z=+$('zoom').value/100,dx=+$('xpos').value/100,dy=+$('ypos').value/100;
+ ctx.clearRect(0,0,w,h);const zw=w*.28*z,zh=h*.43*z,x=w/2-zw/2+dx*w,y=h*.28-zh/2+dy*h;
+ ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(2,2*devicePixelRatio);ctx.setLineDash([7*devicePixelRatio,5*devicePixelRatio]);ctx.strokeRect(x,y,zw,zh);ctx.setLineDash([]);
+ ctx.fillStyle='rgba(96,165,250,.08)';ctx.fillRect(x,y,zw,zh);
+}
+['zoom','xpos','ypos'].forEach(id=>$(id).addEventListener('input',()=>{$('zoomValue').textContent=$('zoom').value+'%';$('xValue').textContent=$('xpos').value;$('yValue').textContent=$('ypos').value;drawZone()}));
+async function startCamera(){
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=stream;await video.play();$('camState').textContent='카메라 실행 중';$('start').disabled=true;$('stop').disabled=false;sizeCanvas();detectorOn=true;prev=null;trackLoop()}
+ catch(e){$('camState').textContent='카메라 접근 실패';$('tracking').textContent='카메라 권한을 허용하고 HTTPS 또는 localhost에서 열어주세요.'}
+}
+function stopCamera(){detectorOn=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('camState').textContent='카메라 꺼짐';$('start').disabled=false;$('stop').disabled=true;ctx.clearRect(0,0,canvas.width,canvas.height)}
+function trackLoop(){
+ if(!detectorOn||video.readyState<2){raf=requestAnimationFrame(trackLoop);return}
+ const w=96,h=72;let c=document.createElement('canvas');c.width=w;c.height=h;let cc=c.getContext('2d',{willReadFrequently:true});cc.drawImage(video,0,0,w,h);let data=cc.getImageData(0,0,w,h).data;
+ if(prev){let count=0,sx=0,sy=0;for(let y=2;y<h-2;y+=2)for(let x=2;x<w-2;x+=2){let i=(y*w+x)*4;let diff=Math.abs(data[i]-prev[i])+Math.abs(data[i+1]-prev[i+1])+Math.abs(data[i+2]-prev[i+2]);if(diff>105){count++;sx+=x;sy+=y}}
+  const now=Date.now();if(count>5&&count<180&&now-lastMotion>700){lastMotion=now;$('tracking').textContent='움직임 감지됨 · 공인지 확인 필요';$('tracking').style.color='#fbbf24';}
+  else if(now-lastMotion>1500){$('tracking').textContent='공 추적 대기 중 · 자동 판정 불가';$('tracking').style.color='#e2e8f0'}
+ }
+ prev=new Uint8ClampedArray(data);drawZone();raf=requestAnimationFrame(trackLoop)
+}
+function render(){ $('strikes').textContent=strikes;$('balls').textContent=balls;$('pitches').textContent=pitches;const log=$('log');log.innerHTML='';if(!history.length){log.innerHTML='<div>아직 기록이 없습니다.</div>';return}history.slice().reverse().forEach((v,i)=>{let d=document.createElement('div');d.innerHTML='<span>#'+(history.length-i)+' 투구</span><b style="color:'+(v==='STRIKE'?'#4ade80':'#f87171')+'">'+v+'</b>';log.appendChild(d)})}
+function add(v){history.push(v);pitches++;if(v==='STRIKE')strikes++;else balls++;render()}
+$('start').onclick=startCamera;$('stop').onclick=stopCamera;$('strikeBtn').onclick=()=>add('STRIKE');$('ballBtn').onclick=()=>add('BALL');
+$('undoBtn').onclick=()=>{let v=history.pop();if(v){pitches--;if(v==='STRIKE')strikes--;else balls--;render()}};
+$('resetBtn').onclick=()=>{strikes=0;balls=0;pitches=0;history=[];render()};
+$('download').onclick=()=>{let csv='투구번호,판정\n'+history.map((v,i)=>(i+1)+','+v).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='KDCB_ABS_기록.csv';a.click();URL.revokeObjectURL(a.href)};
+window.addEventListener('resize',sizeCanvas);render();sizeCanvas();
+</script>
+</body></html>
